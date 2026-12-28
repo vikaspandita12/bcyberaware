@@ -1,3 +1,4 @@
+import Editions from "./Editions.jsx";
 const { useState, useEffect, useCallback, useMemo } = React;
 
 // ── API (Cloudflare Pages Functions: /api/proxy, /api/darkweb) ───────────────
@@ -2410,6 +2411,7 @@ function BCyberAwareDashboard() {
               </div>
             )}
             {feedError&&<div style={{padding:"14px 18px",background:"rgba(200,0,0,.1)",border:"1px solid rgba(200,0,0,.3)",borderRadius:6,marginBottom:16,fontSize:14,color:"#ff6666"}}>⚠ {feedError}{feedMeta?` — showing the last saved copy (updated ${updatedAgo(feedMeta.fetched_at, nowTick)})`:""}</div>}
+            {feedMeta&&<Editions feed={feedMeta} now={nowTick}/>}
             <AIBriefCard brief={brief}/>
             <TopPrioritiesPanel advisories={advisories} exploits={exploits} news={news} onAskAI={askAIAboutItem}/>
             {feedMeta?.telegram_url&&(

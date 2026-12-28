@@ -143,7 +143,7 @@ export function formatDigest(items, now, { payload = null, botUsername = null } 
     return `${i + 1}. <b>[${a.priority.score} ${esc(a.priority.label)}]</b> ${ind} ${esc(cut(a.title, 150))}${doNow}`;
   });
   const parts = [
-    `☀️ <b>BCyberAware morning brief · ${esc(dayLabel(now))}</b>`,
+    `☕ <b>Cyber Chai with Vikas · BCyberAware morning brief · ${esc(dayLabel(now))}</b>`,
     `🔥 <b>Top ${items.length} to act on today</b>, ranked by evidence:`,
     rows.join("\n\n"),
   ];
@@ -155,7 +155,7 @@ export function formatDigest(items, now, { payload = null, botUsername = null } 
   }
   const link = botLink(botUsername);
   parts.push(`Full details and what to hunt for: <a href="${SITE}">advisory.bcyberaware.co.in</a>` + (link ? `\n🎯 Only want your industry? <a href="${link}">Get personal alerts</a>` : ""));
-  parts.push("#MorningBrief");
+  parts.push(`<a href="${SITE}/#chai">Cyber Chai</a> · <a href="${SITE}/#take">Vikas’s Security Take</a> · <a href="${SITE}/#ciso">CISO Corner</a>\n#MorningBrief`);
   return parts.join("\n\n").slice(0, 4000);
 }
 
