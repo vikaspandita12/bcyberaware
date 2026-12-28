@@ -48,6 +48,13 @@ const FETCH_SLOTS = 28;
 const SOURCE_TTL = { news: 12 * 60 * 1000, social: 10 * 60 * 1000, advisory: 30 * 60 * 1000, exploit: 30 * 60 * 1000 };
 const REFRESH_FIRST = ["cisa_kev", "ghsa", "thn", "bleeping", "secweek", "register", "secaffairs", "therecord", "darkreading", "helpnet", "gbhackers", "certin", "nvd", "cisa_alerts"];
 
+// Eligible on each scheduled tick, allowing for slight cron jitter.
+// Keep the same shared source cache and overall request ceiling.
+const FAST_FEEDS = new Set(["cisa_kev", "cisa_alerts", "certin", "ghsa", "thn", "bleeping", "therecord", "secweek"]);
+export function sourceRefreshMs(src) {
+  return FAST_FEEDS.has(src.key) ? 270000 : (SOURCE_TTL[src.cat] || 20 * 60 * 1000);
+}
+
 function sourcePriority(src) {
   const i = REFRESH_FIRST.indexOf(src.key);
   if (i >= 0) return 200 - i;
@@ -491,7 +498,7 @@ async function buildSnapshot(env, { now, bust, persist }) {
     const stale = SOURCES.filter(src => {
       const row = CACHE.sources[src.key];
       if (!row || bust) return true;
-      return (now - row.ts) >= (SOURCE_TTL[src.cat] || 20 * 60 * 1000);
+      return (now - row.ts) >= sourceRefreshMs(src);
     }).sort((a, b) => {
       const missA = CACHE.sources[a.key] ? 0 : 500; // never-fetched sources always go first
       const missB = CACHE.sources[b.key] ? 0 : 500;

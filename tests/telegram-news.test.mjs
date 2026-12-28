@@ -125,3 +125,26 @@ test("old stories (over 12 hours) are not posted as breaking", () => {
   assert.equal(incidentNews(d, now, 12 * 3600e3).length, 0);
   assert.equal(pickRoundup(d, now).length, 1, "still in the daily roundup (24 hours)");
 });
+
+test("recent corroborated exploitation can interrupt ordinary news once", async () => {
+  const kv = new KV(), tg = fakeTg(), start = at(27, 1, 0);
+  const run = (min, ...news) => publishToTelegram(env, { advisories: [], exploits: [], news },
+    kv, start + min * 60e3, { fetchImpl: tg.fetchImpl });
+  await run(0);
+  await run(5, news("a", "Retail giant hit by ransomware attack", start));
+  const item = news("b", "Browser zero-day actively exploited in the wild", start);
+  assert.equal((await run(10, item)).news, undefined);
+  item.sources_count = 2;
+  assert.equal((await run(15, { ...item, ts: start - 60 * 60e3 })).news, undefined);
+  assert.equal((await run(15, item)).news, 1);
+  assert.equal((await run(20, item)).news, undefined);
+  assert.equal(tg.posts().length, 2);
+});
+
+test("priority sources are due by the next tick while other TTLs stay intact", async () => {
+  const { sourceRefreshMs } = await import("../functions/_shared/feed-core.js");
+  for (const key of ["cisa_kev", "cisa_alerts", "certin", "ghsa", "thn", "bleeping", "therecord", "secweek"])
+    assert.ok(sourceRefreshMs({ key }) <= 300000);
+  assert.equal(sourceRefreshMs({ key: "nvd", cat: "advisory" }), 1800000);
+  assert.equal(sourceRefreshMs({ key: "krebs", cat: "news" }), 720000);
+});
