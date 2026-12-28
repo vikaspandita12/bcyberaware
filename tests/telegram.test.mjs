@@ -73,7 +73,7 @@ test("morning brief goes out once a day at 09:00 IST with the top 5", async () =
   assert.equal(r.digest, true); assert.equal(t.sent.length, 1);
   assert.match(t.sent[0].text, /morning brief · 21 Nov 2026/); assert.equal((t.sent[0].text.match(/^\d\. /gm) || []).length, 5);
   await publishToTelegram(env, feed(at(9, 0)), kv, at(9, 0), { fetchImpl: t.fetchImpl });
-  assert.equal(t.sent.length, 1, "only one brief per day");
+  assert.equal(t.sent.filter(x => /morning brief/.test(x.text)).length, 1, "only one brief per day");
   const next = Date.UTC(2026, 10, 22, 3, 35);
   const r3 = await publishToTelegram(env, feed(next), kv, next, { fetchImpl: t.fetchImpl });
   assert.equal(r3.digest, true, "next day's brief");

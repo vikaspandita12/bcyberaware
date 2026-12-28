@@ -1,7 +1,7 @@
 const DAY = 86400000;
 export function editions(feed, now) {
   const stories = [...(feed.advisories || []), ...(feed.news || []), ...(feed.exploits || [])]
-    .filter(a => a?.title && a.ts <= now && a.ts > now - 7 * DAY)
+    .filter(a => a?.title && !/^withdrawn advisory\b/i.test(a.title) && a.ts <= now && a.ts > now - 7 * DAY)
     .sort((a,b) => (b.priority?.score || 0) - (a.priority?.score || 0) || b.ts - a.ts);
   function distinct(rows) {
     const seen = new Set();

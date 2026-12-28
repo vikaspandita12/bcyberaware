@@ -112,7 +112,7 @@ test("'Today in cyber' roundup goes out once a day at 18:30 IST, incidents first
   assert.ok(!tg.posts().some(p => /Today in cyber/.test(p.text)), "not before 18:30 IST");
   const r = await publishToTelegram(env, d, kv, at(27, 13, 0), { fetchImpl: tg.fetchImpl });
   assert.equal(r.roundup, true);
-  const roundup = tg.posts().find(p => /Today in cyber · 27 Nov 2026/.test(p.text)).text;
+  const roundup = tg.posts().find(p => /Today in cyber · 27 Nov 2026/.test(p.text)).text.split("Today in cyber · 27 Nov 2026")[1];
   assert.ok(roundup.indexOf("Retailer confirms data breach") < roundup.indexOf("phishing kit"), "incidents first");
   assert.match(roundup, /<a href="https:\/\/example.com\/p3">/);
   await publishToTelegram(env, d, kv, at(27, 13, 30), { fetchImpl: tg.fetchImpl });

@@ -4,7 +4,8 @@
  * Channel (runs inside the scheduled refresh, every 5 minutes):
  *  - Instant alert for every new ACT NOW item (priority >= 70), with industry
  *    hashtags (#Healthcare, #Finance…) and buttons under the message.
- *  - Morning brief at 09:00 IST: top 5, industry watch, CISA deadlines this week.
+ *  - Chai Pe Charcha at 09:00 IST: top 5, industry watch, CISA deadlines.
+ *  - Vikas’s Security Take at 13:00 IST and CISO Corner at 18:30 IST.
  *  - Friday pulse poll (18:00 IST) on the week's biggest threats.
  *
  * Bot (private chat, instant through a webhook at /api/telegram):
@@ -23,7 +24,9 @@
  * direct messages, drained a few per run to stay inside the Worker's request budget.
  */
 import { SECTORS, ALL_CHOICES, byId, sectorsOf, hashtagsOf, matches } from "./sectors.js";
-import { incidentNews, formatNewsAlert, newsButtons, pickRoundup, formatRoundup } from "./news-alerts.js";
+import { incidentNews, formatNewsAlert, newsButtons } from "./news-alerts.js";
+
+import { formatSecurityTake, formatCisoCorner, sourceLabel } from "./telegram-editions.js";
 
 const STATE_KEY = "telegram:state:v1";
 const SUBS_KEY = "telegram:subs:v1";
@@ -34,6 +37,8 @@ const WEBHOOK_VERSION = 1;
 const MAX_ALERTS_PER_RUN = 3;
 const ALERT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const DIGEST_UTC_MINUTES = 3 * 60 + 30;  // 03:30 UTC = 09:00 IST
+const TAKE_UTC_MINUTES = 7 * 60 + 30;    // 13:00 IST
+const TAKE_WINDOW_MINUTES = 120;       // retry until 15:00 IST, avoid late catch-up
 const POLL_UTC_MINUTES = 12 * 60 + 30;   // Friday 12:30 UTC = 18:00 IST
 const ROUNDUP_UTC_MINUTES = 13 * 60;     // 13:00 UTC = 18:30 IST, daily "Today in cyber"
 const NEWS_MAX_PER_DAY = 10;             // breaking breach / attack / zero-day stories per UTC day
@@ -140,10 +145,10 @@ export function formatDigest(items, now, { payload = null, botUsername = null } 
   const rows = items.map((a, i) => {
     const doNow = a.action?.do_now ? `\n   ➜ ${esc(cut(a.action.do_now, 170))}` : "";
     const ind = sectorsOf(a).map(id => byId(id).emoji).join("");
-    return `${i + 1}. <b>[${a.priority.score} ${esc(a.priority.label)}]</b> ${ind} ${esc(cut(a.title, 150))}${doNow}`;
+    return `${i + 1}. <b>[${a.priority.score} ${esc(a.priority.label)}]</b> ${ind} ${esc(cut(a.title, 150))} · <i>${esc(cut(sourceLabel(a), 48))}</i>${doNow}`;
   });
   const parts = [
-    `☕ <b>Cyber Chai with Vikas · BCyberAware morning brief · ${esc(dayLabel(now))}</b>`,
+    `☕ <b>Chai Pe Charcha with Vikas · BCyberAware morning brief · ${esc(dayLabel(now))}</b>`,
     `🔥 <b>Top ${items.length} to act on today</b>, ranked by evidence:`,
     rows.join("\n\n"),
   ];
@@ -154,13 +159,13 @@ export function formatDigest(items, now, { payload = null, botUsername = null } 
     if (due.length) parts.push(`⏰ <b>CISA patch deadlines this week</b>\n${due.map(x => `• <b>${esc(x.dl)}</b> — ${esc(cut((x.a.cve_ids || [])[0] ? `${x.a.cve_ids[0]} · ${x.a.action?.affected || x.a.title}` : x.a.title, 110))}`).join("\n")}`);
   }
   const link = botLink(botUsername);
-  parts.push(`Full details and what to hunt for: <a href="${SITE}">advisory.bcyberaware.co.in</a>` + (link ? `\n🎯 Only want your industry? <a href="${link}">Get personal alerts</a>` : ""));
-  parts.push(`<a href="${SITE}/#chai">Cyber Chai</a> · <a href="${SITE}/#take">Vikas’s Security Take</a> · <a href="${SITE}/#ciso">CISO Corner</a>\n#MorningBrief`);
-  return parts.join("\n\n").slice(0, 4000);
+  const footer = [`Full details and what to hunt for: <a href="${SITE}">advisory.bcyberaware.co.in</a>` + (link ? `\n🎯 Only want your industry? <a href="${link}">Get personal alerts</a>` : ""), "🎯 Vikas’s Security Take at 1 PM IST · CISO Corner at 6:30 PM IST\n#ChaiPeCharcha #MorningBrief"];
+  while (parts.length > 3 && [...parts,...footer].join("\n\n").length > 3900) parts.pop();
+  return [...parts,...footer].join("\n\n");
 }
 
 export function pickDigest(d) {
-  return uniqueByCve(allItems(d).filter(a => a.priority).sort(byPriority), 5);
+  return uniqueByCve(allItems(d).filter(a => a.priority && !/^withdrawn advisory\b/i.test(a.title || "")).sort(byPriority), 5);
 }
 
 /** Top items for a set of industries (personal brief / /brief). */
@@ -211,7 +216,7 @@ export function formatTest(payload, now) {
   const lines = [
     `✅ <b>Test message from BCyberAware</b>`,
     `The alert bot is connected and can post here. Sent ${esc(new Date(now).toLocaleString("en-IN", IST))} IST.`,
-    `What arrives automatically:\n• Every new "Act now" threat, within about 5 minutes, tagged by industry\n• Breaking news on major breaches, ransomware attacks and zero-days\n• A morning brief at 9:00 am IST and "Today in cyber" at 6:30 pm IST\n• A Friday pulse poll at 6:00 pm IST`,
+    `What arrives automatically:\n• Every new "Act now" threat, within about 5 minutes, tagged by industry\n• Breaking news on major breaches, ransomware attacks and zero-days\n• Chai Pe Charcha at 9:00 am IST, Vikas’s Security Take at 1:00 pm IST and CISO Corner at 6:30 pm IST\n• A Friday pulse poll at 6:00 pm IST`,
   ];
   if (top) lines.push(`Top priority right now: <b>[${top.priority.score} ${esc(top.priority.label)}]</b> ${esc(cut(top.title, 150))}`);
   lines.push(`<a href="${SITE}">advisory.bcyberaware.co.in</a>`);
@@ -378,12 +383,23 @@ export async function publishToTelegram(env, payload, store, now, { fetchImpl = 
     changed = true;
   }
 
-  // Evening roundup: "Today in cyber", the day's most important stories with links
-  if (!result.error && !first && state.roundup_day !== today && minutes >= ROUNDUP_UTC_MINUTES) {
-    const items = pickRoundup(payload, now, 8);
-    if (items.length >= 3) {
+  // Midday security take; once per day within a bounded retry window.
+  if (!result.error && !first && state.take_day !== today && minutes >= TAKE_UTC_MINUTES && minutes < TAKE_UTC_MINUTES + TAKE_WINDOW_MINUTES) {
+    const message = formatSecurityTake(payload, now, SITE);
+    if (message) {
       try {
-        await timed(tg.send(env.TELEGRAM_CHANNEL, formatRoundup(items, now, SITE)));
+        await timed(tg.send(env.TELEGRAM_CHANNEL, message));
+        state.take_day = today; changed = true; result.take = true;
+      } catch (e) { result.error = String(e?.message || e).slice(0, 160); }
+    }
+  }
+
+  // CISO Corner replaces the existing evening roundup post and retains its news.
+  if (!result.error && !first && state.roundup_day !== today && minutes >= ROUNDUP_UTC_MINUTES) {
+    const message = formatCisoCorner(payload, now, SITE);
+    if (message) {
+      try {
+        await timed(tg.send(env.TELEGRAM_CHANNEL, message));
         state.roundup_day = today; changed = true; result.roundup = true;
       } catch (e) { result.error = String(e?.message || e).slice(0, 160); }
     }
@@ -434,9 +450,8 @@ export async function publishToTelegram(env, payload, store, now, { fetchImpl = 
   }
 
   // Remember the outcome so the status endpoint can explain a silent channel.
-  const last = result.error ? { error: result.error, at: now } : (result.alerts || result.digest || result.news) ? { ok: true, at: now } : null;
-  if (last && (state.last?.error || null) !== (last.error || null)) { state.last = last; changed = true; }
-  else if (last?.ok && state.last && !state.last.ok) { state.last = last; changed = true; }
+  const last = result.error ? { error: result.error, at: now } : (result.alerts || result.digest || result.news || result.take || result.roundup) ? { ok: true, at: now } : null;
+  if (last) { state.last = last; changed = true; }
 
   if (changed) {
     state.ids = [...posted].slice(-REMEMBER);
@@ -646,6 +661,7 @@ export async function telegramStatus(store) {
       poll_sent_for: st.poll_week || null,
       news_posted_today: st.news_day ? (st.news_count || 0) : 0,
       roundup_sent_for: st.roundup_day || null,
+      security_take_sent_for: st.take_day || null,
       industry_subscribers: Object.keys((await store.get(SUBS_KEY, { type: "json" })) || {}).length,
       direct_messages_queued: ((await store.get(OUTBOX_KEY, { type: "json" })) || []).length,
     };

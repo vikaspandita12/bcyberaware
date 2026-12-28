@@ -93,7 +93,7 @@
   <!-- React is served from this origin: no extra DNS/TLS handshake, no third-party dependency -->
   <script defer src="vendor/react-18.2.0.production.min.js"></script>
   <script defer src="vendor/react-dom-18.2.0.production.min.js"></script>
-  <script defer src="app.js?v=3.10"></script>
+  <script defer src="app.js?v=3.11"></script>
   <style>
     :root{
       --mono:'JetBrains Mono','SFMono-Regular',Menlo,Consolas,monospace;
@@ -794,25 +794,6 @@
     body.light-theme [style*="border:1px solid rgba(255,255,255"]{
       border-color:rgba(0,0,0,0.1) !important;
     }
-    #editions{--ink:#e4efff;--hint:#a7bed6;--pop:#64e4d7;--line:#284357;--panel:#0b192b;
-      background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;
-      margin:0 0 18px;scroll-margin-top:110px;overflow:hidden;font:15px/1.5 var(--display)}
-    html[data-theme="light"] #editions{--ink:#12283b;--hint:#48617a;--pop:#006959;--line:#c6d8e1;--panel:#fff}
-    #editions header,#editions .ed-nav{display:flex;flex-wrap:wrap;gap:6px 14px;padding:12px 18px;align-items:center}
-    #editions header{justify-content:space-between;font:12px/1.5 var(--mono);color:var(--hint)}
-    #editions header b{letter-spacing:1.4px;color:var(--pop)}
-    #editions .ed-nav{display:grid;grid-template-columns:repeat(3,1fr);padding:0 14px;border-bottom:1px solid var(--line)}
-    #editions .ed-nav a{display:grid;place-items:center;text-align:center;color:var(--hint);text-decoration:none;
-      font-weight:700;padding:9px 2px;border-bottom:3px solid transparent}
-    #editions .ed-nav a[aria-current]{color:var(--pop);border-color:currentColor;background:rgba(47,190,173,.09);border-radius:7px 7px 0 0}
-    #editions .ed-body{padding:14px 18px;overflow-wrap:anywhere}
-    #editions small{color:var(--hint);display:block;font-size:13px}
-    #editions .ed-story,#editions p,#editions h3,#editions details{margin-top:8px}
-    #editions .ed-story a{color:var(--ink);font-size:16px;font-weight:650;text-decoration:none}
-    #editions a:hover,#editions .ed-story a:hover{text-decoration:underline}
-    #editions summary{cursor:pointer;font-weight:600;color:var(--pop)}
-    @media(max-width:580px){#editions .ed-nav{font-size:13px;line-height:1.35;gap:4px;padding:0 6px}
-      #editions header,#editions .ed-body{padding:12px}}
   </style>
 </head>
 <body>
