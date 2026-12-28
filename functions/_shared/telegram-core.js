@@ -354,8 +354,14 @@ export async function publishToTelegram(env, payload, store, now, { fetchImpl = 
     const recentTitles = (state.news_titles || []).filter(x => now - x.at < 2 * DAY);
     const fresh = incidentNews(payload, now, NEWS_MAX_AGE_MS)
       .filter(a => !postedNews.has(a.id) && !posted.has(a.id) && !(a.cve_ids || []).some(c => postedCves.has(c)) && !recentTitles.some(x => sameStory(x.t, a.title)));
-    const due = state.news_count < NEWS_MAX_PER_DAY && (now - (state.news_last_at || 0)) >= NEWS_MIN_GAP_MS;
-    const a = fresh.find(x => !postedNews.has(x.id));
+    // Only recent, corroborated reports with explicit exploitation language
+    // can shorten the cooldown. Keep the same daily cap and deduplication.
+    const urgent = fresh.find(x => x.sources_count >= 2 && x.ts <= now && now - x.ts <= 60 * 60e3 &&
+      /\b(?:actively exploited|exploited in (?:the )?wild|under active attack)\b/i.test(x.title) &&
+      !/\b(?:not|never|no evidence|unconfirmed|denies|reportedly)\b/i.test(x.title));
+    const a = urgent || fresh[0];
+    const due = state.news_count < NEWS_MAX_PER_DAY &&
+      now - (state.news_last_at || 0) >= (urgent ? 5 * 60e3 : NEWS_MIN_GAP_MS);
     if (!first && due && a) {
       try {
         await timed(tg.send(env.TELEGRAM_CHANNEL, formatNewsAlert(a), newsButtons(a, state.bot_username, SITE)));
@@ -428,7 +434,7 @@ export async function publishToTelegram(env, payload, store, now, { fetchImpl = 
   }
 
   // Remember the outcome so the status endpoint can explain a silent channel.
-  const last = result.error ? { error: result.error, at: now } : (result.alerts || result.digest) ? { ok: true, at: now } : null;
+  const last = result.error ? { error: result.error, at: now } : (result.alerts || result.digest || result.news) ? { ok: true, at: now } : null;
   if (last && (state.last?.error || null) !== (last.error || null)) { state.last = last; changed = true; }
   else if (last?.ok && state.last && !state.last.ok) { state.last = last; changed = true; }
 
